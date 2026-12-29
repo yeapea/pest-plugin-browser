@@ -72,6 +72,67 @@ it('reports the screenshot comparison result instead of the bare expect error', 
         ->toThrow(ExpectationFailedException::class, '1954 pixels (ratio 0.01 of all image pixels) are different.');
 });
 
+it('appends the call log the server sends beside an error', function (): void {
+    $sent = null;
+
+    $connection = $this->createStub(WebsocketConnection::class);
+    $connection->method('sendText')->willReturnCallback(function (string $json) use (&$sent): void {
+        $sent = json_decode($json, true);
+    });
+    $connection->method('receive')->willReturnCallback(
+        function () use (&$sent): WebsocketMessage {
+            return WebsocketMessage::fromText((string) json_encode([
+                'id' => $sent['id'],
+                'error' => ['error' => ['message' => 'Timeout 5000ms exceeded.', 'name' => 'TimeoutError']],
+                'log' => [
+                    '  - waiting for locator("#send")',
+                    '    - <div id="overlay"></div> intercepts pointer events',
+                ],
+            ]));
+        },
+    );
+
+    $client = new Client();
+
+    new ReflectionProperty(Client::class, 'websocketConnection')->setValue($client, $connection);
+
+    expect(fn (): array => iterator_to_array($client->execute('frame@1', 'click')))
+        ->toThrow(ExpectationFailedException::class, <<<'EOT'
+            Timeout 5000ms exceeded.
+
+            Call log:
+              - waiting for locator("#send")
+                - <div id="overlay"></div> intercepts pointer events
+            EOT);
+});
+
+it('leaves the message as it is when the call logged nothing', function (): void {
+    $sent = null;
+
+    $connection = $this->createStub(WebsocketConnection::class);
+    $connection->method('sendText')->willReturnCallback(function (string $json) use (&$sent): void {
+        $sent = json_decode($json, true);
+    });
+    $connection->method('receive')->willReturnCallback(
+        function () use (&$sent): WebsocketMessage {
+            return WebsocketMessage::fromText((string) json_encode([
+                'id' => $sent['id'],
+                'error' => ['error' => ['message' => 'Target page, context or browser has been closed']],
+                'log' => [],
+            ]));
+        },
+    );
+
+    $client = new Client();
+
+    new ReflectionProperty(Client::class, 'websocketConnection')->setValue($client, $connection);
+
+    expect(fn (): array => iterator_to_array($client->execute('frame@1', 'click')))
+        ->toThrow(function (ExpectationFailedException $e): void {
+            expect($e->getMessage())->toBe('Target page, context or browser has been closed');
+        });
+});
+
 it('drops responses addressed to another request', function (): void {
     $connection = $this->createStub(WebsocketConnection::class);
 

@@ -23,11 +23,14 @@ final class BrowserExpectationFailedException
     {
         $message = $e->getMessage();
 
+        // After a call log, a new paragraph keeps these sentences from reading as its last line.
+        $separator = str_contains($message, "\n\nCall log:\n") ? "\n\n" : ' ';
+
         if (Playwright::shouldDebugAssertions() === false && str_contains($message, 'Screenshot does not match the last one.') === false) {
             $filename = $page->screenshot();
 
             if ($filename !== null) {
-                $message .= " A screenshot of the page has been saved to [Tests/Browser/Screenshots/$filename].";
+                $message .= $separator."A screenshot of the page has been saved to [Tests/Browser/Screenshots/$filename].";
             }
         }
 
@@ -36,7 +39,7 @@ final class BrowserExpectationFailedException
         if ($trace !== null) {
             $trace = Trace::relative($trace);
 
-            $message .= " A trace of the test has been saved to [$trace], view it with: npx playwright show-trace $trace";
+            $message .= $separator."A trace of the test has been saved to [$trace], view it with: npx playwright show-trace $trace";
         }
 
         $consoleLogs = $page->consoleLogs();

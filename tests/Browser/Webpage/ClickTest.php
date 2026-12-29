@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
+use Pest\Browser\Playwright\Playwright;
+use PHPUnit\Framework\ExpectationFailedException;
 
 it('may click a link', function (): void {
     Route::get('/', fn (): string => '<a href="/about">About Us</a>');
@@ -116,4 +118,21 @@ it('forwards options to the underlying click', function (): void {
     $page->click('Menu', ['button' => 'right']);
 
     expect($page->text('#result'))->toBe('Right Clicked');
+});
+
+it('says what kept a click waiting when it times out', function (): void {
+    Route::get('/', fn (): string => '
+        <button type="button">Send</button>
+        <div id="overlay" style="position: fixed; inset: 0"></div>
+    ');
+
+    $page = visit('/');
+
+    expect(fn (): mixed => Playwright::usingTimeout(1_000, fn (): mixed => $page->click('Send')))
+        ->toThrow(function (ExpectationFailedException $e): void {
+            expect($e->getMessage())
+                ->toStartWith("Timeout 1000ms exceeded.\n\nCall log:\n")
+                ->toContain('<div id="overlay"></div> intercepts pointer events')
+                ->toContain("\n\nA screenshot of the page has been saved to [");
+        });
 });

@@ -131,7 +131,7 @@ final class Client
                 continue;
             }
 
-            /** @var array{id: string|null, params: array{add: string|null}, error: array{error: array{message: string|null}}, errorDetails: array{customErrorMessage: string|null}} $response */
+            /** @var array{id: string|null, params: array{add: string|null}, error: array{error: array{message: string|null}}, errorDetails: array{customErrorMessage: string|null}, log: array<int, string>|null} $response */
             $response = $decoded;
 
             // A response addressed to another request was stranded by a generator
@@ -154,6 +154,12 @@ final class Client
                 // here, and sends what actually differs in the error details instead.
                 if (is_string($response['errorDetails']['customErrorMessage'] ?? null)) {
                     $message = $response['errorDetails']['customErrorMessage'];
+                }
+
+                // What the call went through before it failed, such as the element that covered
+                // the button. Playwright's own client appends it to the message as well.
+                if (($response['log'] ?? []) !== []) {
+                    $message .= "\n\nCall log:\n".implode("\n", $response['log']);
                 }
 
                 throw new ExpectationFailedException($message);
