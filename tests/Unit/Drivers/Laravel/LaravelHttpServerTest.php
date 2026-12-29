@@ -91,6 +91,25 @@ it('serves responses without compressing them', function (): void {
     }
 });
 
+it('sends the length of a file', function (string $extension, string $content): void {
+    $filename = 'asset-'.uniqid('', true).'.'.$extension;
+    @file_put_contents($filepath = public_path($filename), $content);
+
+    try {
+        $page = visit('/');
+
+        $lengths = $page->script("async () => { const response = await fetch('/{$filename}', { cache: 'no-store' }); return [response.headers.get('content-length'), (await response.arrayBuffer()).byteLength]; }");
+
+        expect($lengths)->toBe([(string) strlen($content), strlen($content)]);
+    } finally {
+        @unlink($filepath);
+    }
+})->with([
+    'a text file' => ['css', str_repeat("p { color: red; }\n", 5000)],
+    'a script' => ['js', str_repeat("// comment\n", 8000)],
+    'a binary file' => ['mp4', str_repeat(pack('C*', ...range(0, 255)), 300)],
+]);
+
 it('serves empty JS files', function (): void {
     @file_put_contents(public_path('empty.js'), '');
 

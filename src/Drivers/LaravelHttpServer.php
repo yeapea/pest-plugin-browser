@@ -462,22 +462,28 @@ final class LaravelHttpServer implements HttpServer
                 return new Response(404);
             }
 
+            $content = $this->rewriteAssetUrl($content);
+
             // The content is sent as a string instead of a stream because a
             // "php://temp" stream is set to non-blocking mode, which makes
             // the event loop deliver the first 8192 bytes chunk only.
             return new Response(200, [
                 'Content-Type' => $contentType,
-            ], $this->rewriteAssetUrl($content));
+                'Content-Length' => (string) strlen($content),
+            ], $content);
         }
 
         $file = fopen($filepath, 'r');
+        $stat = $file === false ? false : fstat($file);
 
-        if ($file === false) {
+        if ($file === false || $stat === false) {
             return new Response(404);
         }
 
         return new Response(200, [
             'Content-Type' => $contentType,
+            // The size of the open file, so it matches the bytes that are sent.
+            'Content-Length' => (string) $stat['size'],
         ], new ReadableResourceStream($file));
     }
 
